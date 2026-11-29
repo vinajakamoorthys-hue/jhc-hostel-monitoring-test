@@ -1,0 +1,10 @@
+{
+  "name": "JHC Hostel Monitoring",
+  "short_name": "JHC Hostel",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#17324d",
+  "description": "Jaffna Hindu College Hostel Monitoring test application",
+  "icons": []
+}

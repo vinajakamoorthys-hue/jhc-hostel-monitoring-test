@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hostel Monitoring System</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#17324d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--navy:#17324d;--blue:#2463a6;--bg:#f3f6fa;--line:#dce4ee;--muted:#607086;--green:#17845b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px Arial,sans-serif;color:#172536}
+header{background:var(--navy);color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header small{opacity:.8}
+button,select,input,textarea{font:inherit}button{border:0;border-radius:8px;padding:10px 13px;background:var(--blue);color:white;cursor:pointer}
+button.secondary{background:#e8eef5;color:#20364d}button.danger{background:#b93c45}button.green{background:var(--green)}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 66px)}
+nav{background:white;border-right:1px solid var(--line);padding:14px}
+nav button{display:block;width:100%;text-align:left;margin:4px 0;background:transparent;color:#26394d}
+nav button.active,nav button:hover{background:#eaf1f9;color:#174f87}
+main{padding:22px;max-width:1400px;width:100%;margin:auto}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+.metric{font-size:26px;font-weight:bold;color:var(--navy);margin-top:8px}
+h2{margin:0 0 14px;font-size:22px}h3{margin:0 0 12px}
+.muted{color:var(--muted);font-size:13px}
+.panel{margin:14px 0}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+label{display:block;font-size:13px;color:#45566b;margin-bottom:5px}
+input,select,textarea{width:100%;border:1px solid #cbd6e2;border-radius:8px;padding:10px;background:white;color:#172536}
+textarea{min-height:70px;resize:vertical}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}th{background:#f5f8fb;color:#3d5268}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.hidden{display:none!important}
+.pill{display:inline-block;background:#eaf5ef;color:#176c4d;padding:4px 8px;border-radius:20px;font-size:12px}
+.notice{background:#fff8e7;border:1px solid #f0d99b;border-radius:10px;padding:12px;color:#70551b;font-size:13px}
+footer{color:var(--muted);font-size:12px;padding:20px;text-align:center}
+@media(max-width:760px){.layout{grid-template-columns:1fr}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);gap:4px}nav button{white-space:nowrap;width:auto}.layout main{padding:14px}header h1{font-size:17px}}
+
+.login-wrap{position:fixed;inset:0;background:rgba(10,25,40,.82);display:flex;align-items:center;justify-content:center;padding:18px;z-index:1000}
+.login-card{background:#fff;border-radius:16px;padding:24px;width:min(430px,100%);box-shadow:0 20px 60px #0005}
+.login-card h2{margin:0 0 8px}.login-card .formgrid{grid-template-columns:1fr}.login-card button{width:100%;margin-top:10px}
+.userbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.userbar small{opacity:.9}
+.sync-status{font-size:12px;padding:5px 9px;border-radius:20px;background:#e7f4ec;color:#176c4d}
+</style></head>
+<body>
+<div id="loginOverlay" class="login-wrap"><div class="login-card">
+<h2>🏫 JHC Hostel Monitoring</h2><p class="muted">தனிப்பட்ட சோதனைப் பதிப்பு • Secure administrator sign-in</p>
+<form id="loginForm"><div class="formgrid"><div><label>Email / மின்னஞ்சல்</label><input id="loginEmail" type="email" autocomplete="username" required></div><div><label>Password / கடவுச்சொல்</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><button type="submit" id="loginButton">Login / உள்நுழை</button></form>
+<p id="loginMessage" class="muted" aria-live="polite">முதலில் Firebase Authentication மற்றும் users collection-இல் நிர்வாகக் கணக்கை அமைக்கவும்.</p>
+</div></div>
+<header><div><h1>🏫 JHC Hostel Monitoring System</h1><small>விடுதி கண்காணிப்பு மற்றும் நிர்வாகம்</small></div>
+<div class="toolbar userbar"><span id="userInfo"><small>Not signed in</small></span><span id="syncStatus" class="sync-status">Cloud</span><button id="logoutButton" class="secondary" style="display:none">Logout</button><select id="lang"><option value="en">English</option><option value="ta">தமிழ்</option></select></div></header>
+<div class="layout"><nav id="nav"></nav><main id="main"></main></div>
+<footer>Version 6.0 Firebase test build • Cloud data is available only to authenticated, authorized users. Do not use real student records until institutional approval and security review.</footer>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const words={
+en:{dashboard:"Dashboard",students:"Students",attendance:"Attendance",expenses:"Expenses",stock:"Stores / Inventory",discipline:"Discipline",medical:"Medical",study:"Study Hall",reports:"Reports",meals:"Kitchen & Meals",staff:"Staff Register",total:"Registered students",today:"Attendance entries today",expense:"Recorded expenses (LKR)",low:"Low stock items",add:"Add record",save:"Save",date:"Date",name:"Student name",grade:"Grade / Class",room:"Room / Bed",guardian:"Parent / Guardian phone",status:"Status",present:"Present",absent:"Absent",leave:"On leave",notes:"Notes",amount:"Amount (LKR)",category:"Category",description:"Description",item:"Item",qty:"Quantity",unit:"Unit",reason:"Incident / Reason",action:"Action taken",type:"Record type",search:"Search",export:"Export CSV",delete:"Delete",noData:"No records yet",recorded:"Saved successfully",role:"Access role",welcome:"Hostel overview",medicalType:"Medical visit / Incident",studyTime:"Study session / Time",subject:"Subject / Activity",staff:"Recorded by",filter:"Filter by date",totalExpense:"Total expenses",studentList:"Student register",attendanceList:"Daily attendance",expenseList:"Expense register",stockList:"Inventory register",disciplineList:"Discipline register",medicalList:"Medical register",studyList:"Study Hall register"},
+ta:{dashboard:"முகப்புப் பலகை",students:"மாணவர் பதிவுகள்",attendance:"வருகைப் பதிவு",expenses:"செலவுக் கணக்கு",stock:"களஞ்சியம் / இருப்பு",discipline:"ஒழுக்கப் பதிவு",medical:"மருத்துவப் பதிவு",study:"கற்கை மண்டபம்",reports:"அறிக்கைகள்",meals:"சமையலறை மற்றும் உணவு",staff:"ஊழியர் பதிவுகள்",total:"பதிவு செய்யப்பட்ட மாணவர்கள்",today:"இன்றைய வருகைப் பதிவுகள்",expense:"பதிவு செய்யப்பட்ட செலவுகள் (ரூ.)",low:"குறைந்த இருப்புப் பொருட்கள்",add:"புதிய பதிவு",save:"சேமிக்க",date:"திகதி",name:"மாணவர் பெயர்",grade:"தரம் / வகுப்பு",room:"அறை / படுக்கை",guardian:"பெற்றோர் தொலைபேசி",status:"நிலை",present:"வருகை",absent:"சமுகமளிக்கவில்லை",leave:"விடுப்பு",notes:"குறிப்புகள்",amount:"தொகை (ரூ.)",category:"வகை",description:"விபரம்",item:"பொருள்",qty:"அளவு",unit:"அலகு",reason:"சம்பவம் / காரணம்",action:"எடுக்கப்பட்ட நடவடிக்கை",type:"பதிவு வகை",search:"தேடுக",export:"CSV பதிவிறக்கம்",delete:"நீக்கு",noData:"இதுவரை பதிவுகள் இல்லை",recorded:"வெற்றிகரமாகச் சேமிக்கப்பட்டது",role:"பயனர் பங்கு",welcome:"விடுதி நிலவரம்",medicalType:"மருத்துவ வருகை / சம்பவம்",studyTime:"கற்கை நேரம்",subject:"பாடம் / செயற்பாடு",staff:"பதிவு செய்தவர்",filter:"திகதி அடிப்படையில்",totalExpense:"மொத்த செலவுகள்",studentList:"மாணவர் பதிவேடு",attendanceList:"தினசரி வருகைப் பதிவு",expenseList:"செலவுப் பதிவேடு",stockList:"பொருள் இருப்புப் பதிவேடு",disciplineList:"ஒழுக்கப் பதிவேடு",medicalList:"மருத்துவப் பதிவேடு",studyList:"கற்கை மண்டபப் பதிவேடு"}
+};
+const firebaseConfig = {
+  apiKey: "AIzaSyDKoY3dSdurmc-jXX8dnwMMLPx4ImPcfYU",
+  authDomain: "jhc-hostel-monitoring-test.firebaseapp.com",
+  projectId: "jhc-hostel-monitoring-test",
+  storageBucket: "jhc-hostel-monitoring-test.firebasestorage.app",
+  messagingSenderId: "30410571925",
+  appId: "1:30410571925:web:938282cbb89df791121b9c",
+  measurementId: "G-YZNXG2FEDP"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.firestore();
+let currentUser=null, userProfile=null, lang="en",role="admin",page="dashboard",cloudReady=false;
+const collectionNames=["students","attendance","accounts","expenses","stock","discipline","medical","study","meals","staff"];
+let data=Object.fromEntries(collectionNames.map(k=>[k,[]]));
+const t=k=>words[lang][k]||k, today=()=>new Date().toISOString().slice(0,10);
+function persist(){ /* Cloud is the source of truth; localStorage is intentionally not used for student data. */ }
+function setLoginMessage(msg){document.getElementById("loginMessage").textContent=msg;}
+function showApp(on){document.getElementById("loginOverlay").style.display=on?"none":"flex";document.getElementById("logoutButton").style.display=on?"inline-block":"none";}
+function setSync(msg){document.getElementById("syncStatus").textContent=msg;}
+async function writeAudit(action,collection,recordId,summary){
+  try{await db.collection("auditLogs").add({action,collection,recordId:recordId||"",summary:summary||"",uid:currentUser.uid,email:currentUser.email||"",at:firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn("Audit log failed",e);}
+}
+async function cloudAdd(collection,obj){const ref=await db.collection(collection).add({...obj,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:currentUser.uid});obj._docId=ref.id;await writeAudit("CREATE",collection,ref.id,"New record");}
+async function cloudDelete(collection,obj){if(!obj._docId)throw new Error("Record ID missing; refresh and try again.");await db.collection(collection).doc(obj._docId).delete();await writeAudit("DELETE",collection,obj._docId,"Record deleted");}
+async function loadCloudData(){setSync("Loading cloud…");let fresh={};for(const k of collectionNames){const snap=await db.collection(k).get();fresh[k]=snap.docs.map(d=>({...d.data(),_docId:d.id}));}data=fresh;cloudReady=true;setSync("Cloud synced");}
+async function activateUser(user){
+  currentUser=user;cloudReady=false;
+  try{
+    const p=await db.collection("users").doc(user.uid).get();
+    if(!p.exists || p.data().active!==true || !["principal_admin","hostel_admin"].includes(p.data().role)){
+      await auth.signOut();currentUser=null;userProfile=null;
+      setLoginMessage("இந்தக் கணக்கிற்கு நிர்வாக அனுமதி அமைக்கப்படவில்லை. Firebase Console → Firestore → users/{UID} ஆவணத்தில் role மற்றும் active அமைக்கவும்.");showApp(false);return;
+    }
+    userProfile=p.data();role="admin";
+    document.getElementById("userInfo").innerHTML=`<small>${esc(userProfile.displayName||user.email)} • ${userProfile.role==="principal_admin"?"Principal Admin":"Hostel Admin"}</small>`;
+    await loadCloudData();showApp(true);page="dashboard";render();
+  }catch(e){console.error(e);setLoginMessage("Cloud connection failed: "+e.message+". Check Firestore Rules and reload.");showApp(false);try{await auth.signOut();}catch(_){} }
+}
+const navItems=["dashboard","students","attendance","accounts","expenses","stock","discipline","medical","study","meals","staff","reports"];
+const roleMenus={admin:navItems,supervisor:["dashboard","students","attendance","accounts","expenses","stock","discipline","medical","study","meals","reports"],staff:["dashboard","attendance","stock","study","meals"]};
+function renderNav(){let allowed=roleMenus[role]||roleMenus.staff;if(!allowed.includes(page))page="dashboard";document.getElementById("nav").innerHTML=allowed.map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${t(x)}</button>`).join("")}
+function go(p){page=p;render()}
+function field(key,label,type="text",required=false,extra=""){return `<div><label>${label}</label><input name="${key}" type="${type}" ${required?"required":""} ${extra}></div>`}
+function selectField(key,label,opts){return `<div><label>${label}</label><select name="${key}">${opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}</select></div>`}
+function formBox(title,fields,buttonText=t("save")){return `<section class="panel"><h3>${title}</h3><form id="entryForm"><div class="formgrid">${fields}</div><div class="actions"><button>${buttonText}</button><button type="reset" class="secondary">${lang==="ta"?"மீளமை":"Reset"}</button></div></form></section>`}
+function table(rows,cols,key){if(!rows.length)return `<div class="empty">${t("noData")}</div>`;return `<div class="tablewrap"><table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]??"")}</td>`).join("")}<td><button class="danger" onclick="removeRow('${key}',${i})">${t("delete")}</button></td></tr>`).join("")}</tbody></table></div>`}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function removeRow(k,i){if(!confirm(lang==="ta"?"இந்தப் பதிவை நீக்கவா?":"Delete this record?"))return;try{await cloudDelete(k,data[k][i]);data[k].splice(i,1);render();setSync("Cloud synced");}catch(e){alert("Delete failed: "+e.message);setSync("Sync error");}}
+function bindForm(key){let f=document.getElementById("entryForm");if(f)f.onsubmit=async e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(f).entries());if(key==="students"){obj.studentId="JHC-H"+String(data.students.length+1).padStart(3,"0");}if(key==="attendance"){let duplicate=data.attendance.some(x=>x.date===obj.date&&x.session===obj.session&&x.name===obj.name);if(duplicate){alert(lang==="ta"?"இந்த மாணவருக்கு இந்த நேரத்திற்கான வருகை ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.":"Attendance already recorded for this student and session.");return;}}try{setSync("Saving…");await cloudAdd(key,obj);data[key].push(obj);render();setSync("Cloud synced");alert(t("recorded"));}catch(err){console.error(err);setSync("Sync error");alert("Cloud save failed: "+err.message);}}}
+function parseCSVLine(line){let out=[],cur="",q=false;for(let i=0;i<line.length;i++){let c=line[i];if(c==='"'&&line[i+1]==='"'&&q){cur+='"';i++;}else if(c==='"'){q=!q;}else if(c===','&&!q){out.push(cur.trim());cur="";}else{cur+=c;}}out.push(cur.trim());return out;}
+async function importStudents(){let input=document.getElementById("studentCsv"),file=input&&input.files[0];if(!file){alert(lang==="ta"?"முதலில் CSV கோப்பைத் தேர்ந்தெடுக்கவும்.":"Choose a CSV file first.");return;}let reader=new FileReader();reader.onload=async()=>{let lines=String(reader.result||"").replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2){alert("CSV has no student rows.");return;}let heads=parseCSVLine(lines[0]).map(x=>x.toLowerCase());let added=0;try{for(let line of lines.slice(1)){let vals=parseCSVLine(line),obj={};heads.forEach((h,i)=>obj[h]=vals[i]||"");if(!obj.name)continue;let exists=data.students.some(s=>s.name.toLowerCase()===obj.name.toLowerCase()&&String(s.grade||"")===String(obj.grade||""));if(exists)continue;obj.studentId="JHC-H"+String(data.students.length+1).padStart(3,"0");let record={studentId:obj.studentId,name:obj.name,grade:obj.grade||"",room:obj.room||"",guardian:obj.guardian||"",notes:obj.notes||""};await cloudAdd("students",record);data.students.push(record);added++;}render();setSync("Cloud synced");alert((lang==="ta"?"சேர்க்கப்பட்ட மாணவர்கள்: ":"Students imported: ")+added);}catch(e){setSync("Sync error");alert("Import stopped: "+e.message+". Imported records before the error remain saved.");}};reader.readAsText(file);}
+function downloadStudentTemplate(){let csv="name,grade,room,guardian,notes\nStudent 1,Grade 10,Room 1,0770000000,\n";let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="JHC_hostel_student_template.csv";a.click();URL.revokeObjectURL(a.href);}
+function render(){
+renderNav();let m=document.getElementById("main"),html="";
+if(page==="dashboard"){
+let todayCount=data.attendance.filter(x=>x.date===today()).length,expense=data.expenses.reduce((s,x)=>s+(+x.amount||0),0)+data.accounts.filter(x=>x.type==="Expense").reduce((s,x)=>s+(+x.amount||0),0),low=data.stock.filter(x=>(+x.qty||0)<5).length;
+html=`<h2>${t("welcome")}</h2><p class="muted">${new Date().toLocaleDateString()}</p><div class="cards">
+<div class="card">${t("total")}<div class="metric">${data.students.length}</div></div><div class="card">${t("today")}<div class="metric">${todayCount}</div></div><div class="card">${t("expense")}<div class="metric">${expense.toLocaleString()}</div></div><div class="card">${t("low")}<div class="metric">${low}</div></div></div>
+<div class="notice">Version 6.0: Firebase Authentication + Cloud Firestore test build. Principal Admin and Hostel Admin are both full administrators. All records are stored in the authenticated cloud project.</div>
+<section class="panel"><h3>${lang==="ta"?"விரைவு அணுகல்":"Quick access"}</h3><div class="actions">${navItems.slice(1,8).map(x=>`<button class="secondary" onclick="go('${x}')">${t(x)}</button>`).join("")}</div></section>`;
+}
+if(page==="students"){html=`<h2>${t("studentList")}</h2><section class="panel"><h3>${lang==="ta"?"50 மாணவர்களையும் Excel / CSV மூலம் பதிவேற்றுக":"Bulk student import (CSV)"}</h3><p class="muted">${lang==="ta"?"CSV தலைப்புகள்: name, grade, room, guardian, notes. ஒவ்வொரு வரியிலும் ஒரு மாணவர்.":"CSV headers: name, grade, room, guardian, notes. One student per row."}</p><input type="file" id="studentCsv" accept=".csv,text/csv"><div class="actions"><button onclick="importStudents()">${lang==="ta"?"மாணவர் பட்டியலை இறக்குமதி செய்க":"Import students"}</button><button class="secondary" onclick="downloadStudentTemplate()">${lang==="ta"?"மாதிரி CSV பெறுக":"Download CSV template"}</button></div></section>${formBox(t("add"),field("name",t("name"),"text",true)+field("grade",t("grade"),"text",true)+field("room",t("room"))+field("guardian",t("guardian"),"tel")+field("notes",t("notes")))}${table(data.students,[["studentId","Student ID"],["name",t("name")],["grade",t("grade")],["room",t("room")],["guardian",t("guardian")]],"students")}`; }
+if(page==="attendance"){html=`<h2>${t("attendanceList")} – ${lang==="ta"?"காலை / இரவு":"Morning / Evening"}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+selectField("session",lang==="ta"?"நேரம்":"Session", [["Morning",lang==="ta"?"காலை":"Morning"],["Evening",lang==="ta"?"இரவு":"Evening"]])+field("name",t("name"),"text",true)+field("grade",t("grade"))+selectField("status",t("status"),[["Present",t("present")],["Absent",t("absent")],["Leave",t("leave")]])+field("notes",t("notes")))}${table(data.attendance,[["date",t("date")],["session",lang==="ta"?"நேரம்":"Session"],["name",t("name")],["grade",t("grade")],["status",t("status")],["notes",t("notes")]],"attendance")}`;}
+if(page==="accounts"){
+let income=data.accounts.filter(x=>x.type==="Income").reduce((s,x)=>s+(+x.amount||0),0);
+let outgo=data.accounts.filter(x=>x.type==="Expense").reduce((s,x)=>s+(+x.amount||0),0);
+let month=today().slice(0,7), mi=data.accounts.filter(x=>x.date&&x.date.slice(0,7)===month&&x.type==="Income").reduce((s,x)=>s+(+x.amount||0),0), me=data.accounts.filter(x=>x.date&&x.date.slice(0,7)===month&&x.type==="Expense").reduce((s,x)=>s+(+x.amount||0),0);
+html=`<h2>${lang==="ta"?"முழுமையான கணக்கியல்":"Full Accounting"}</h2>
+<div class="cards"><div class="card">${lang==="ta"?"மொத்த வரவு":"Total Income"}<div class="metric">Rs. ${income.toLocaleString()}</div></div><div class="card">${lang==="ta"?"மொத்த செலவு":"Total Expense"}<div class="metric">Rs. ${outgo.toLocaleString()}</div></div><div class="card">${lang==="ta"?"இருப்பு":"Net Balance"}<div class="metric">Rs. ${(income-outgo).toLocaleString()}</div></div><div class="card">${lang==="ta"?"இம்மாத நிகர இருப்பு":"This Month Net"}<div class="metric">Rs. ${(mi-me).toLocaleString()}</div></div></div>
+${formBox(lang==="ta"?"புதிய வரவு / செலவு பதிவு":"New Income / Expense Entry",field("date",t("date"),"date",true,`value="${today()}"`)+selectField("type",t("type"),[["Income",lang==="ta"?"வரவு":"Income"],["Expense",lang==="ta"?"செலவு":"Expense"]])+selectField("category",t("category"),[["Hostel Funds",lang==="ta"?"விடுதி நிதி":"Hostel Funds"],["Food",lang==="ta"?"உணவு":"Food"],["Groceries",lang==="ta"?"மளிகை":"Groceries"],["Vegetables",lang==="ta"?"மரக்கறி":"Vegetables"],["Milk",lang==="ta"?"பால்":"Milk"],["Gas / Firewood",lang==="ta"?"எரிவாயு / விறகு":"Gas / Firewood"],["Wages",lang==="ta"?"சம்பளம்":"Wages"],["Maintenance",lang==="ta"?"பராமரிப்பு":"Maintenance"],["Donation",lang==="ta"?"நன்கொடை":"Donation"],["Other","Other"]])+field("description",t("description"),"text",true)+field("amount",t("amount"),"number",true,'min="0.01" step="0.01"')+field("reference",lang==="ta"?"வவுச்சர் / பற்றுச்சீட்டு இலக்கம்":"Voucher / Receipt No.")+field("staff",t("staff")))}
+<section class="panel"><h3>${lang==="ta"?"கணக்குப் பேரேடு (Ledger)":"Ledger"}</h3>${table(data.accounts,[["date",t("date")],["type",t("type")],["category",t("category")],["description",t("description")],["reference",lang==="ta"?"வவுச்சர் இலக்கம்":"Voucher No."],["amount",t("amount")],["staff",t("staff")]],"accounts")}</section>
+<section class="panel"><h3>${lang==="ta"?"மாதாந்திர கணக்குச் சுருக்கம்":"Monthly Accounts Summary"}</h3><p>${lang==="ta"?"இம்மாத வரவு":"Monthly Income"}: <b>Rs. ${mi.toLocaleString()}</b></p><p>${lang==="ta"?"இம்மாத செலவு":"Monthly Expense"}: <b>Rs. ${me.toLocaleString()}</b></p><p>${lang==="ta"?"இம்மாத நிகர இருப்பு":"Monthly Net Balance"}: <b>Rs. ${(mi-me).toLocaleString()}</b></p><div class="actions"><button onclick="downloadCSV('accounts')">${lang==="ta"?"கணக்குப் பேரேடு CSV":"Export Ledger CSV"}</button></div></section>`;
+}
+if(page==="expenses"){html=`<h2>${t("expenseList")}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+selectField("category",t("category"),[["Groceries",lang==="ta"?"மளிகை":"Groceries"],["Vegetables",lang==="ta"?"மரக்கறி":"Vegetables"],["Milk",lang==="ta"?"பால்":"Milk"],["Gas / Firewood",lang==="ta"?"எரிவாயு / விறகு":"Gas / Firewood"],["Wages",lang==="ta"?"சம்பளம்":"Wages"],["Maintenance",lang==="ta"?"பராமரிப்பு":"Maintenance"],["Other","Other"]])+field("description",t("description"))+field("amount",t("amount"),"number",true,'min="0" step="0.01"')+field("staff",t("staff")))}${table(data.expenses,[["date",t("date")],["category",t("category")],["description",t("description")],["amount",t("amount")],["staff",t("staff")]],"expenses")}`;}
+if(page==="stock"){html=`<h2>${t("stockList")}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+field("item",t("item"),"text",true)+field("qty",t("qty"),"number",true,'min="0" step="0.1"')+field("unit",t("unit"))+field("notes",t("notes")))}${table(data.stock,[["date",t("date")],["item",t("item")],["qty",t("qty")],["unit",t("unit")],["notes",t("notes")]],"stock")}`;}
+if(page==="discipline"){html=`<h2>${t("disciplineList")}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+field("name",t("name"),"text",true)+field("grade",t("grade"))+field("reason",t("reason"),"text",true)+field("action",t("action"))+field("staff",t("staff")))}${table(data.discipline,[["date",t("date")],["name",t("name")],["grade",t("grade")],["reason",t("reason")],["action",t("action")],["staff",t("staff")]],"discipline")}`;}
+if(page==="medical"){html=`<h2>${t("medicalList")}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+field("name",t("name"),"text",true)+field("grade",t("grade"))+field("reason",t("medicalType"),"text",true)+field("action",lang==="ta"?"வழங்கிய உதவி / அனுப்பிய இடம்":"Care given / Referral")+field("staff",t("staff")))}${table(data.medical,[["date",t("date")],["name",t("name")],["grade",t("grade")],["reason",t("medicalType")],["action",lang==="ta"?"வழங்கிய உதவி / அனுப்பிய இடம்":"Care / Referral"],["staff",t("staff")]],"medical")}`;}
+if(page==="study"){html=`<h2>${t("studyList")}</h2>${formBox(t("add"),field("date",t("date"),"date",true,`value="${today()}"`)+field("name",t("name"),"text",true)+field("grade",t("grade"))+field("time",t("studyTime"))+field("subject",t("subject"))+selectField("status",t("status"),[["Present",t("present")],["Absent",t("absent")]])+field("staff",t("staff")))}${table(data.study,[["date",t("date")],["name",t("name")],["grade",t("grade")],["time",t("studyTime")],["subject",t("subject")],["status",t("status")]],"study")}`;}
+if(page==="meals"){html=`<h2>${t("meals")}</h2>${formBox(lang==="ta"?"தினசரி உணவு / சமையல் பதிவு":"Daily Meal & Kitchen Log",field("date",t("date"),"date",true,`value="${today()}"`)+selectField("meal",lang==="ta"?"உணவு நேரம்":"Meal", [["Breakfast",lang==="ta"?"காலை உணவு":"Breakfast"],["Lunch",lang==="ta"?"மதிய உணவு":"Lunch"],["Dinner",lang==="ta"?"இரவு உணவு":"Dinner"]])+field("menu",lang==="ta"?"உணவு பட்டியல்":"Menu / Dishes","text",true)+field("planned",lang==="ta"?"திட்டமிட்ட அளவு (மாணவர்கள்)":"Planned portions","number",false,'min="0"')+field("served",lang==="ta"?"வழங்கிய அளவு":"Portions served","number",false,'min="0"')+field("itemsUsed",lang==="ta"?"பயன்படுத்திய பொருட்கள்":"Ingredients used")+field("staff",t("staff")))}${table(data.meals,[["date",t("date")],["meal",lang==="ta"?"உணவு நேரம்":"Meal"],["menu",lang==="ta"?"உணவு பட்டியல்":"Menu"],["planned",lang==="ta"?"திட்டமிட்ட அளவு":"Planned"],["served",lang==="ta"?"வழங்கிய அளவு":"Served"],["itemsUsed",lang==="ta"?"பயன்படுத்திய பொருட்கள்":"Ingredients"],["staff",t("staff")]],"meals")}`;}
+if(page==="staff"){html=`<h2>${t("staff")}</h2>${formBox(lang==="ta"?"ஊழியர் விவரங்களைச் சேர்க்க":"Add Staff Member",field("name",lang==="ta"?"ஊழியர் பெயர்":"Staff name","text",true)+selectField("designation",lang==="ta"?"பதவி":"Designation",[["Superintendent",lang==="ta"?"விடுதி மேற்பார்வையாளர்":"Superintendent"],["Cook",lang==="ta"?"சமையல்காரர்":"Cook"],["Assistant",lang==="ta"?"உதவியாளர்":"Assistant"],["Cleaner",lang==="ta"?"துப்புரவுப் பணியாளர்":"Cleaner"],["Other","Other"]])+field("phone",lang==="ta"?"தொலைபேசி":"Phone","tel")+field("duty",lang==="ta"?"பணிப் பொறுப்பு":"Duty / Shift")+field("notes",t("notes")))}${table(data.staff,[["name",lang==="ta"?"பெயர்":"Name"],["designation",lang==="ta"?"பதவி":"Designation"],["phone",lang==="ta"?"தொலைபேசி":"Phone"],["duty",lang==="ta"?"பணிப் பொறுப்பு":"Duty"]],"staff")}`;}
+if(page==="reports"){html=`<h2>${t("reports")}</h2><section class="panel"><p>${t("total")}: <b>${data.students.length}</b></p><p>${t("totalExpense")}: <b>LKR ${data.expenses.reduce((s,x)=>s+(+x.amount||0),0).toLocaleString()}</b></p><p>${lang==="ta"?"மொத்த வருகைப் பதிவுகள்":"Attendance records"}: <b>${data.attendance.length}</b></p><p>${lang==="ta"?"மொத்த மருத்துவப் பதிவுகள்":"Medical records"}: <b>${data.medical.length}</b></p><p>${lang==="ta"?"கணக்குப் பதிவுகள்":"Accounting entries"}: <b>${data.accounts.length}</b></p><div class="actions">${Object.keys(data).map(k=>`<button onclick="downloadCSV('${k}')">${t(k)} – CSV</button>`).join("")}<button class="secondary" onclick="backup()">${lang==="ta"?"முழு தரவு காப்புப்பிரதி":"Full data backup (JSON)"}</button></div></section><div class="notice">${lang==="ta"?"CSV கோப்புகளை Excel-இல் திறக்கலாம். தரவை அவ்வப்போது காப்புப் பிரதி எடுக்கவும்.":"CSV files can be opened in Excel. Back up data regularly."}</div>`;}
+m.innerHTML=html;bindForm(page);
+}
+function downloadCSV(key){let rows=data[key];if(!rows.length){alert(t("noData"));return}let headers=[...new Set(rows.flatMap(x=>Object.keys(x)))],csv=[headers,...rows.map(r=>headers.map(h=>r[h]??""))].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="hostel_"+key+".csv";a.click();URL.revokeObjectURL(a.href)}
+function backup(){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="hostel_backup.json";a.click();URL.revokeObjectURL(a.href)}
+document.getElementById("lang").onchange=e=>{lang=e.target.value;if(cloudReady)render()};
+document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();const email=document.getElementById("loginEmail").value.trim(),password=document.getElementById("loginPassword").value;const btn=document.getElementById("loginButton");btn.disabled=true;setLoginMessage("Signing in…");try{await auth.signInWithEmailAndPassword(email,password);}catch(err){setLoginMessage("Login failed: "+err.message);}finally{btn.disabled=false;}});
+document.getElementById("logoutButton").onclick=()=>auth.signOut();
+auth.onAuthStateChanged(user=>{if(user)activateUser(user);else{currentUser=null;userProfile=null;cloudReady=false;showApp(false);document.getElementById("userInfo").innerHTML="<small>Not signed in</small>";setSync("Not connected");}});
+
+</script><script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+}
+</script>
+</body></html>
